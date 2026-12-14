@@ -1,0 +1,37 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# C/C++ build outputs
+build/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+*.o
+*.obj
+*.exe
+*.elf
+*.hex
+*.bin
+
+# Local compiled executables
+/run_experiments
+/run_latency_sensitivity
+/test_*
+/build_*
+
+# Editor and operating system
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local logs and temporary files
+*.tmp
+*.swp
+
+# Local secrets
+.env
+.env.*
+!.env.example

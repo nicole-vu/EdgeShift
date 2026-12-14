@@ -1,0 +1,137 @@
+
+EdgeShift — PSoC Edge E84 Hardware Benchmark
+===========================================
+
+Date: 2026-12-12
+Project: EdgeShift
+Firmware application: PSOC_Edge_Machine_Learning_DEEPCRAFT_Profiler
+Hardware: Infineon PSoC Edge E84 AI Kit (KIT_PSE84_AI)
+Device: PSE846GPS2DBZC4A
+Debug probe: KitProg3
+KitProg3 firmware: 2.82.1735
+
+Build configuration
+-------------------
+ModusToolbox version: 3.9
+Build configuration: Debug
+Toolchain: GCC_ARM
+Build result: 0 errors, 0 warnings
+
+Processing core: Cortex-M55
+NPU: Arm Ethos-U55
+Inference engine: TensorFlow Lite Micro
+Model name: TEST_MODEL
+Source model: pretrained_models/resnet.h5
+Input shape: 32 x 32 x 3
+Quantization: INT8x8
+Validation source: Local regression data
+Profiling mode: MTB_ML_PROFILE_ENABLE_MODEL
+
+Original Serial Output
+----------------------
+
+****************** PSOC Edge MCU: Machine Learning DEEPCRAFT Profiler on CM55+U55 ******************
+
+
+***************************************************
+MTB Tflite-Micro inference
+Model name              :       TEST_MODEL
+Model size              :       82.12   kB
+Buffer size             :       48.55   kB
+
+PROFILE_INFO, MTB ML model profile, avg_cpu_cyc=86289.24  , peak_cpu_cyc=108957, peak_cpu_frame=0, cpu_freq_Mhz=400
+PROFILE_INFO, MTB ML model profile, avg_npu_cyc=183206.64 , peak_npu_cyc=185551, peak_npu_frame=0, npu_freq_Mhz=400
+***************************************************
+data_out_0: PASS accuracy=99.00%, total_cnt=100
+  Average Mean Absolute Error: 0.00735547
+  Maximum Mean Absolute Error: 0.04609375
+***************************************************
+
+Profiling completed!
+
+Calculated Timing
+-----------------
+CPU cycle-equivalent time:
+    86289.24 / 400 MHz = 215.72 microseconds
+
+NPU cycle-equivalent time:
+    183206.64 / 400 MHz = 458.02 microseconds
+
+IMPORTANT:
+These are conversions of separately reported profiler
+cycle counts, not verified end-to-end inference latency.
+The measurements must not be added together without
+confirming the profiler's timing definitions.
+
+Validation Interpretation
+-------------------------
+100 regression samples were evaluated.
+
+The reported 99.00% accuracy represents agreement between
+the model's predicted output class and the stored reference
+output class.
+
+It is NOT independently verified ground-truth
+classification accuracy.
+
+Hardware Memory Evidence
+------------------------
+Profiler model size: 82.12 kB
+Profiler buffer size: 48.55 kB
+
+CM55 linked program region (m55_nvm): 716568 bytes
+CM55 DTCM allocation: 6392 bytes
+CM55 ITCM allocation: 1560 bytes
+CM55 SOCMEM data/heap region: 2867200 bytes
+
+The build memory figures represent linker allocations,
+not measured peak dynamic memory consumption.
+
+Experimental Limitations
+------------------------
+1. TEST_MODEL is an example neural-network model.
+2. Its outputs have not been validated for EdgeShift's
+   proposed LEFT/RIGHT/STOP classification task.
+3. Only one hardware inference configuration was benchmarked.
+4. No hardware-based A/B scheduler comparison was conducted.
+5. No end-to-end request latency was measured.
+6. The C++20 EdgeShift scheduling experiments use
+   independently generated synthetic workloads and timings.
+7. No energy or power measurements were collected.
+
+Conclusion
+----------
+The E84 successfully executed and profiled genuine
+TensorFlow Lite Micro inference on the target hardware.
+
+The measurements establish hardware inference feasibility
+and preliminary resource characteristics, but they do not
+validate the performance of the EdgeShift scheduling policy
+on the physical device.
+
+
+
+A/B Method Compatibility Assessment
+-----------------------------------
+Method A:
+    Synthetic lightweight classifier in the C++20 simulator.
+
+Method B:
+    Synthetic neural classifier in the C++20 simulator.
+    Separately, TEST_MODEL inference was successfully
+    executed on the physical PSoC Edge E84.
+
+Same-task validation:
+    Not completed. The E84 TEST_MODEL has not been
+    validated against the simulator's three-class
+    LEFT/RIGHT/STOP task.
+
+Experimental scope:
+    All four scheduling policies are evaluated using
+    synthetic A/B outputs and latency distributions.
+    The E84 profiling results are reported separately
+    as hardware feasibility evidence.
+
+Future work:
+    Implement and measure two processing methods
+    operating on the same labeled dataset.
