@@ -1,0 +1,70 @@
+****************** PSOC Edge MCU: Machine Learning DEEPCRAFT Profiler on CM55+U55 ****************** 
+
+
+***************************************************
+MTB Tflite-Micro inference
+Model name       	:	TEST_MODEL
+Model size       	:	82.12   kB
+Buffer size      	:	48.55   kB
+
+EDGESHIFT_V2,sample=0,ticks=298657,result=0
+EDGESHIFT_V2,sample=1,ticks=271824,result=0
+EDGESHIFT_V2,sample=2,ticks=270932,result=0
+EDGESHIFT_V2,sample=3,ticks=270708,result=0
+EDGESHIFT_V2,sample=4,ticks=270975,result=0
+PROFILE_INFO, MTB ML model profile, avg_cpu_cyc=86348.78  , peak_cpu_cyc=106772, peak_cpu_frame=0, cpu_freq_Mhz=400
+PROFILE_INFO, MTB ML model profile, avg_npu_cyc=183221.36 , peak_npu_cyc=186135, peak_npu_frame=0, npu_freq_Mhz=400
+***************************************************
+data_out_0: PASS accuracy=99.00%, total_cnt=100
+  Average Mean Absolute Error: 0.00735547
+  Maximum Mean Absolute Error: 0.04609375
+***************************************************
+EDGESHIFT_L24_BEGIN,requests=8,fast_ticks=90000,neural_est_ticks=290000,deadline_offset=900000
+EDGESHIFT_NOTE,fast_path_is_synthetic_no_prediction
+
+EDGESHIFT_POLICY_BEGIN,name=FastOnly
+POLICY_REQ,policy=FastOnly,id=0,arrival=0,deadline=900000,conf=30,path=F,start=320,finish=92478,wait=320,met=1,result=0
+POLICY_REQ,policy=FastOnly,id=1,arrival=0,deadline=900000,conf=82,path=F,start=92939,finish=183211,wait=92939,met=1,result=0
+POLICY_REQ,policy=FastOnly,id=2,arrival=100000,deadline=1000000,conf=61,path=F,start=183329,finish=273631,wait=83329,met=1,result=0
+POLICY_REQ,policy=FastOnly,id=3,arrival=150000,deadline=1050000,conf=94,path=F,start=273749,finish=364021,wait=123749,met=1,result=0
+POLICY_REQ,policy=FastOnly,id=4,arrival=300000,deadline=1200000,conf=40,path=F,start=364139,finish=454426,wait=64139,met=1,result=0
+POLICY_REQ,policy=FastOnly,id=5,arrival=450000,deadline=1350000,conf=88,path=F,start=454544,finish=544831,wait=4544,met=1,result=0
+POLICY_REQ,policy=FastOnly,id=6,arrival=600000,deadline=1500000,conf=52,path=F,start=600005,finish=690292,wait=5,met=1,result=0
+POLICY_REQ,policy=FastOnly,id=7,arrival=750000,deadline=1650000,conf=72,path=F,start=750017,finish=840299,wait=17,met=1,result=0
+EDGESHIFT_POLICY_END,name=FastOnly,completed=8,met=8,missed=0,neural=0,synthetic_fast=8
+
+EDGESHIFT_POLICY_BEGIN,name=NeuralOnly
+POLICY_REQ,policy=NeuralOnly,id=0,arrival=0,deadline=900000,conf=30,path=N,start=75,finish=290046,wait=75,met=1,result=0
+POLICY_REQ,policy=NeuralOnly,id=1,arrival=0,deadline=900000,conf=82,path=N,start=290151,finish=574487,wait=290151,met=1,result=0
+POLICY_REQ,policy=NeuralOnly,id=2,arrival=100000,deadline=1000000,conf=61,path=N,start=574592,finish=858476,wait=474592,met=1,result=0
+POLICY_REQ,policy=NeuralOnly,id=3,arrival=150000,deadline=1050000,conf=94,path=N,start=858581,finish=1141715,wait=708581,met=0,result=0
+POLICY_REQ,policy=NeuralOnly,id=4,arrival=300000,deadline=1200000,conf=40,path=N,start=1141824,finish=1424914,wait=841824,met=0,result=0
+POLICY_REQ,policy=NeuralOnly,id=5,arrival=450000,deadline=1350000,conf=88,path=N,start=1425023,finish=1708142,wait=975023,met=0,result=0
+POLICY_REQ,policy=NeuralOnly,id=6,arrival=600000,deadline=1500000,conf=52,path=N,start=1708251,finish=1990849,wait=1108251,met=0,result=0
+POLICY_REQ,policy=NeuralOnly,id=7,arrival=750000,deadline=1650000,conf=72,path=N,start=1990958,finish=2274933,wait=1240958,met=0,result=0
+EDGESHIFT_POLICY_END,name=NeuralOnly,completed=8,met=3,missed=5,neural=8,synthetic_fast=0
+
+EDGESHIFT_POLICY_BEGIN,name=ConfidenceOnly
+POLICY_REQ,policy=ConfidenceOnly,id=0,arrival=0,deadline=900000,conf=30,path=N,start=75,finish=288880,wait=75,met=1,result=0
+POLICY_REQ,policy=ConfidenceOnly,id=1,arrival=0,deadline=900000,conf=82,path=F,start=288985,finish=379271,wait=288985,met=1,result=0
+POLICY_REQ,policy=ConfidenceOnly,id=2,arrival=100000,deadline=1000000,conf=61,path=N,start=379376,finish=664433,wait=279376,met=1,result=0
+POLICY_REQ,policy=ConfidenceOnly,id=3,arrival=150000,deadline=1050000,conf=94,path=F,start=664551,finish=754856,wait=514551,met=1,result=0
+POLICY_REQ,policy=ConfidenceOnly,id=4,arrival=300000,deadline=1200000,conf=40,path=N,start=754974,finish=1043413,wait=454974,met=1,result=0
+POLICY_REQ,policy=ConfidenceOnly,id=5,arrival=450000,deadline=1350000,conf=88,path=F,start=1043531,finish=1133801,wait=593531,met=1,result=0
+POLICY_REQ,policy=ConfidenceOnly,id=6,arrival=600000,deadline=1500000,conf=52,path=N,start=1133919,finish=1420760,wait=533919,met=1,result=0
+POLICY_REQ,policy=ConfidenceOnly,id=7,arrival=750000,deadline=1650000,conf=72,path=N,start=1420878,finish=1708225,wait=670878,met=0,result=0
+EDGESHIFT_POLICY_END,name=ConfidenceOnly,completed=8,met=7,missed=1,neural=5,synthetic_fast=3
+
+EDGESHIFT_POLICY_BEGIN,name=EdgeShift
+POLICY_REQ,policy=EdgeShift,id=0,arrival=0,deadline=900000,conf=30,path=N,start=75,finish=282680,wait=75,met=1,result=0
+POLICY_REQ,policy=EdgeShift,id=1,arrival=0,deadline=900000,conf=82,path=F,start=282785,finish=373071,wait=282785,met=1,result=0
+POLICY_REQ,policy=EdgeShift,id=2,arrival=100000,deadline=1000000,conf=61,path=N,start=373176,finish=657141,wait=273176,met=1,result=0
+POLICY_REQ,policy=EdgeShift,id=3,arrival=150000,deadline=1050000,conf=94,path=F,start=657246,finish=747532,wait=507246,met=1,result=0
+POLICY_REQ,policy=EdgeShift,id=4,arrival=300000,deadline=1200000,conf=40,path=N,start=747637,finish=1032598,wait=447637,met=1,result=0
+POLICY_REQ,policy=EdgeShift,id=5,arrival=450000,deadline=1350000,conf=88,path=F,start=1032703,finish=1122969,wait=582703,met=1,result=0
+POLICY_REQ,policy=EdgeShift,id=6,arrival=600000,deadline=1500000,conf=52,path=N,start=1123074,finish=1404839,wait=523074,met=1,result=0
+POLICY_REQ,policy=EdgeShift,id=7,arrival=750000,deadline=1650000,conf=72,path=F,start=1404944,finish=1495201,wait=654944,met=1,result=0
+EDGESHIFT_POLICY_END,name=EdgeShift,completed=8,met=8,missed=0,neural=4,synthetic_fast=4
+EDGESHIFT_L24_END
+
+Profiling completed!

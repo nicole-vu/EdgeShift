@@ -1,0 +1,6 @@
+EdgeShift L2.5 validation: 3 complete valid run(s), 96 request records.
+FastOnly         met=24/24 (100.0%), neural/run=0.00, mean_wait_ticks=46133.8
+NeuralOnly       met=9/24 (37.5%), neural/run=8.00, mean_wait_ticks=703392.5
+ConfidenceOnly   met=21/24 (87.5%), neural/run=5.00, mean_wait_ticks=416717.2
+EdgeShift        met=24/24 (100.0%), neural/run=4.00, mean_wait_ticks=408803.0
+Errors: 0

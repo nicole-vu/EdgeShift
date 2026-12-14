@@ -1,0 +1,5 @@
+policy,valid_runs,requests,met,missed,deadline_success_pct,run_success_sd_pct,mean_neural_per_run,mean_wait_ticks,mean_service_ticks,mean_response_ticks
+FastOnly,3,24,24,0,100.0,0.0,0,46133.75,90518.88,136652.62
+NeuralOnly,3,24,9,15,37.5,0.0,8,703392.5,284114.92,987507.42
+ConfidenceOnly,3,24,21,3,87.5,0.0,5,416717.17,213170.75,629887.92
+EdgeShift,3,24,24,0,100.0,0.0,4,408803.04,186795.54,595598.58
