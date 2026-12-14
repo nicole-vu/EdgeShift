@@ -1,20 +1,50 @@
 
 /******************************************************************************
- * File: ml_validation.c
- * EdgeShift L2.3: FIFO queue and hardware inference
- *
- * Based on the user-supplied Infineon DEEPCRAFT profiler.
- * Original source copyright (c) 2025-2026 Infineon Technologies AG.
- * All rights reserved. Subject to the original license agreement.
- ******************************************************************************/
+* File Name:   ml_validation.c
+*
+* Description: This file contains the implementation of the validation of the
+*              machine learning model.
+*
+* Related Document: See README.md
+*
+*
+*******************************************************************************
+* (c) 2025-2026, Infineon Technologies AG, or an affiliate of Infineon
+* Technologies AG. All rights reserved.
+* This software, associated documentation and materials ("Software") is
+* owned by Infineon Technologies AG or one of its affiliates ("Infineon")
+* and is protected by and subject to worldwide patent protection, worldwide
+* copyright laws, and international treaty provisions. Therefore, you may use
+* this Software only as provided in the license agreement accompanying the
+* software package from which you obtained this Software. If no license
+* agreement applies, then any use, reproduction, modification, translation, or
+* compilation of this Software is prohibited without the express written
+* permission of Infineon.
+*
+* Disclaimer: UNLESS OTHERWISE EXPRESSLY AGREED WITH INFINEON, THIS SOFTWARE
+* IS PROVIDED AS-IS, WITH NO WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+* INCLUDING, BUT NOT LIMITED TO, ALL WARRANTIES OF NON-INFRINGEMENT OF
+* THIRD-PARTY RIGHTS AND IMPLIED WARRANTIES SUCH AS WARRANTIES OF FITNESS FOR A
+* SPECIFIC USE/PURPOSE OR MERCHANTABILITY.
+* Infineon reserves the right to make changes to the Software without notice.
+* You are responsible for properly designing, programming, and testing the
+* functionality and safety of your intended application of the Software, as
+* well as complying with any legal requirements related to its use. Infineon
+* does not guarantee that the Software will be free from intrusion, data theft
+* or loss, or other breaches ("Security Breaches"), and Infineon shall have
+* no liability arising out of any Security Breaches. Unless otherwise
+* explicitly approved by Infineon, the Software may not be used in any
+* application where a failure of the Product or any consequences of the use
+* thereof can reasonably be expected to result in personal injury.
+*******************************************************************************/
 
 #include "ml_validation.h"
 #include "elapsed_timer.h"
 
 #include <stdio.h>
 #include <stdlib.h>
-#include <stdint.h>
 #include <inttypes.h>
+#include <stdint.h>
 
 #ifndef USE_STREAM_DATA
 #include MTB_ML_INCLUDE_MODEL_X_DATA_FILE(MODEL_NAME)
@@ -27,8 +57,12 @@
 static mtb_ml_model_t *model_obj;
 static MTB_ML_DATA_T *result_buffer;
 
-/* L2.2: Actual model invocation timing. */
+/******************************************************************************
+ * EdgeShift L2.2: Real inference timing
+ ******************************************************************************/
+
 #define EDGESHIFT_TIMING_SAMPLES (5u)
+
 static uint32_t edgeshift_invoke_count = 0u;
 
 static cy_rslt_t edgeshift_timed_invoke(void)
@@ -45,19 +79,23 @@ static cy_rslt_t edgeshift_timed_invoke(void)
         if ((start_status == 0) &&
             (end_status == 0) &&
             (end_tick >= start_tick) &&
-            (end_tick - start_tick <= UINT32_MAX))
+            ((end_tick - start_tick) <= UINT32_MAX))
         {
-            printf("EDGESHIFT_V2,sample=%u,ticks=%u,result=%u\r\n",
-                   (unsigned int)edgeshift_invoke_count,
-                   (unsigned int)(end_tick - start_tick),
-                   (unsigned int)result);
+            printf(
+                "EDGESHIFT_V2,sample=%u,ticks=%u,result=%u\r\n",
+                (unsigned int)edgeshift_invoke_count,
+                (unsigned int)(end_tick - start_tick),
+                (unsigned int)result
+            );
         }
         else
         {
-            printf("EDGESHIFT_V2,sample=%u,timer_error=%d/%d\r\n",
-                   (unsigned int)edgeshift_invoke_count,
-                   start_status,
-                   end_status);
+            printf(
+                "EDGESHIFT_V2,sample=%u,timer_error=%d/%d\r\n",
+                (unsigned int)edgeshift_invoke_count,
+                start_status,
+                end_status
+            );
         }
     }
 
@@ -104,15 +142,17 @@ static void dequantize_reference(const MTB_ML_DATA_T *ref,
         }
         else
         {
-            dst[k] = ((float)ref[k] -
-                      (float)zero_point) * scale;
+            dst[k] = ((float)ref[k] - (float)zero_point) * scale;
         }
     }
 }
 
 #endif /* USE_STREAM_DATA */
 
-/* Initialize the original model. */
+/******************************************************************************
+ * Initialize the neural network
+ ******************************************************************************/
+
 cy_rslt_t ml_validation_init(mtb_ml_profile_config_t profile_cfg,
                              mtb_ml_model_bin_t *model_bin)
 {
@@ -122,8 +162,10 @@ cy_rslt_t ml_validation_init(mtb_ml_profile_config_t profile_cfg,
 
     if (CY_RSLT_SUCCESS != result)
     {
-        printf("MTB ML initialization failure: %lu\r\n",
-               (unsigned long)result);
+        printf(
+            "MTB ML initialization failure: %lu\r\n",
+            (unsigned long)result
+        );
         return result;
     }
 
@@ -140,17 +182,31 @@ cy_rslt_t ml_validation_init(mtb_ml_profile_config_t profile_cfg,
     }
 
     mtb_ml_utils_print_model_info(model_obj);
+
     return CY_RSLT_SUCCESS;
 }
 
 #ifndef USE_STREAM_DATA
 
-/* L2.3: Hardware-executed FIFO queue with synthetic arrivals. */
+/******************************************************************************
+ * EdgeShift L2.4: Four-policy scheduling demonstration
+ *
+ * Real N path: CM55 + U55 inference using existing model samples.
+ * Synthetic F path: Timed busy-wait only; NO classifier output.
+ *
+ * Arrivals, deadlines, and confidence values are synthetic.
+ * All four policies use the same request definitions.
+ ******************************************************************************/
+
 #if !defined(RNN_STREAMING)
 
-#define EDGESHIFT_QUEUE_CAPACITY (8u)
 #define EDGESHIFT_REQUEST_COUNT  (8u)
+#define EDGESHIFT_QUEUE_CAPACITY (8u)
 #define EDGESHIFT_DEADLINE_TICKS (900000u)
+#define EDGESHIFT_FAST_TICKS     (90000u)
+#define EDGESHIFT_NEURAL_EST     (290000u)
+#define EDGESHIFT_MARGIN_TICKS  (20000u)
+#define EDGESHIFT_CONF_LIMIT    (75u)
 
 static const uint32_t edgeshift_arrivals[EDGESHIFT_REQUEST_COUNT] =
 {
@@ -158,201 +214,421 @@ static const uint32_t edgeshift_arrivals[EDGESHIFT_REQUEST_COUNT] =
     300000u, 450000u, 600000u, 750000u
 };
 
+static const uint8_t edgeshift_confidences[EDGESHIFT_REQUEST_COUNT] =
+{
+    30u, 82u, 61u, 94u,
+    40u, 88u, 52u, 72u
+};
+
+typedef enum
+{
+    EDGESHIFT_FAST_ONLY = 0,
+    EDGESHIFT_NEURAL_ONLY,
+    EDGESHIFT_CONFIDENCE_ONLY,
+    EDGESHIFT_ADAPTIVE,
+    EDGESHIFT_POLICY_COUNT
+} edgeshift_policy_t;
+
 typedef struct
 {
-    uint32_t id;
     uint32_t arrival;
     uint32_t deadline;
     uint32_t start;
     uint32_t finish;
     uint32_t result;
+
+    uint8_t confidence;
+    uint8_t neural;
     uint8_t met;
 } edgeshift_request_t;
 
-static cy_rslt_t edgeshift_run_queue_demo(
-    const mtb_ml_x_file_header_t *x_file_header,
+/******************************************************************************
+ * Policy names
+ ******************************************************************************/
+
+static const char *edgeshift_policy_name(edgeshift_policy_t policy)
+{
+    switch (policy)
+    {
+        case EDGESHIFT_FAST_ONLY:
+            return "FastOnly";
+
+        case EDGESHIFT_NEURAL_ONLY:
+            return "NeuralOnly";
+
+        case EDGESHIFT_CONFIDENCE_ONLY:
+            return "ConfidenceOnly";
+
+        case EDGESHIFT_ADAPTIVE:
+            return "EdgeShift";
+
+        default:
+            return "UNKNOWN";
+    }
+}
+
+/******************************************************************************
+ * Select inference path
+ *
+ * Return 1: Real neural inference
+ * Return 0: Synthetic fast path
+ ******************************************************************************/
+
+static uint8_t edgeshift_choose_neural(
+    edgeshift_policy_t policy,
+    uint8_t confidence,
+    uint32_t now,
+    uint32_t deadline)
+{
+    if (policy == EDGESHIFT_FAST_ONLY)
+    {
+        return 0u;
+    }
+
+    if (policy == EDGESHIFT_NEURAL_ONLY)
+    {
+        return 1u;
+    }
+
+    if (confidence >= EDGESHIFT_CONF_LIMIT)
+    {
+        return 0u;
+    }
+
+    if (policy == EDGESHIFT_CONFIDENCE_ONLY)
+    {
+        return 1u;
+    }
+
+    /*
+     * EdgeShift:
+     * Use neural inference only when confidence is low
+     * and the predicted service time fits the remaining slack.
+     */
+    if (now >= deadline)
+    {
+        return 0u;
+    }
+
+    return (deadline - now >=
+            EDGESHIFT_NEURAL_EST + EDGESHIFT_MARGIN_TICKS)
+           ? 1u : 0u;
+}
+
+/******************************************************************************
+ * Execute a workload with one selected scheduling policy
+ ******************************************************************************/
+
+static cy_rslt_t edgeshift_run_policy(
+    edgeshift_policy_t policy,
+    const mtb_ml_x_file_header_t *header,
     int file_input_size)
 {
-    edgeshift_request_t requests[EDGESHIFT_REQUEST_COUNT] = {0};
-    uint32_t queue[EDGESHIFT_QUEUE_CAPACITY] = {0};
+    edgeshift_request_t req[EDGESHIFT_REQUEST_COUNT] = {0};
+
+    uint8_t fifo[EDGESHIFT_QUEUE_CAPACITY] = {0};
 
     uint32_t head = 0u;
     uint32_t tail = 0u;
-    uint32_t queued = 0u;
-    uint32_t next_arrival = 0u;
+    uint32_t count = 0u;
+
+    uint32_t arrived = 0u;
     uint32_t completed = 0u;
-    uint32_t met_count = 0u;
+    uint32_t met = 0u;
+    uint32_t neural_count = 0u;
 
     uint64_t epoch = 0u;
     uint64_t now = 0u;
-    uint64_t finish_tick = 0u;
-
-    cy_rslt_t result;
-
-    if (x_file_header == NULL ||
-        file_input_size <= 0 ||
-        x_file_header->num_of_samples < EDGESHIFT_REQUEST_COUNT)
-    {
-        printf("EDGESHIFT_QUEUE_ERROR,invalid_input\r\n");
-        return MTB_ML_RESULT_BAD_ARG;
-    }
+    uint64_t finish = 0u;
 
     const MTB_ML_DATA_T *input_base =
         (const MTB_ML_DATA_T *)(
-            (const uint8_t *)x_file_header +
-            sizeof(*x_file_header));
+            (const uint8_t *)header + sizeof(*header)
+        );
 
-    for (uint32_t i = 0u; i < EDGESHIFT_REQUEST_COUNT; i++)
+    /* Initialize identical requests for every policy. */
+    for (uint32_t i = 0u;
+         i < EDGESHIFT_REQUEST_COUNT;
+         ++i)
     {
-        requests[i].id = i;
-        requests[i].arrival = edgeshift_arrivals[i];
-        requests[i].deadline =
+        req[i].arrival = edgeshift_arrivals[i];
+        req[i].deadline =
             edgeshift_arrivals[i] + EDGESHIFT_DEADLINE_TICKS;
+
+        req[i].confidence = edgeshift_confidences[i];
     }
 
     if (elapsed_timer_get_tick(&epoch) != 0)
     {
-        printf("EDGESHIFT_QUEUE_ERROR,epoch_timer\r\n");
         return MTB_ML_RESULT_INFERENCE_ERROR;
     }
 
+    /*
+     * One non-preemptive worker with a bounded FIFO queue.
+     */
     while (completed < EDGESHIFT_REQUEST_COUNT)
     {
-        if (elapsed_timer_get_tick(&now) != 0 || now < epoch)
+        if ((elapsed_timer_get_tick(&now) != 0) ||
+            (now < epoch) ||
+            (now - epoch > UINT32_MAX))
         {
-            printf("EDGESHIFT_QUEUE_ERROR,timer_read\r\n");
             return MTB_ML_RESULT_INFERENCE_ERROR;
         }
 
-        uint64_t elapsed = now - epoch;
+        uint32_t current = (uint32_t)(now - epoch);
 
-        /* Admit requests whose synthetic arrival time has passed. */
-        while (next_arrival < EDGESHIFT_REQUEST_COUNT &&
-               (uint64_t)edgeshift_arrivals[next_arrival] <= elapsed)
+        /* Admit requests that have reached their arrival time. */
+        while ((arrived < EDGESHIFT_REQUEST_COUNT) &&
+               (edgeshift_arrivals[arrived] <= current))
         {
-            if (queued == EDGESHIFT_QUEUE_CAPACITY)
+            if (count >= EDGESHIFT_QUEUE_CAPACITY)
             {
-                printf("EDGESHIFT_QUEUE_ERROR,queue_full\r\n");
                 return MTB_ML_RESULT_INFERENCE_ERROR;
             }
 
-            queue[tail] = next_arrival;
-            next_arrival++;
+            fifo[tail] = (uint8_t)arrived;
+            arrived++;
+
             tail = (tail + 1u) % EDGESHIFT_QUEUE_CAPACITY;
-            queued++;
+            count++;
         }
 
-        if (queued == 0u)
+        if (count == 0u)
         {
             continue;
         }
 
-        uint32_t id = queue[head];
+        /* Dispatch the oldest request. */
+        uint32_t id = fifo[head];
+
         head = (head + 1u) % EDGESHIFT_QUEUE_CAPACITY;
-        queued--;
+        count--;
 
-        edgeshift_request_t *request = &requests[id];
+        edgeshift_request_t *r = &req[id];
 
-        if (elapsed > UINT32_MAX)
+        r->start = current;
+
+        r->neural = edgeshift_choose_neural(
+            policy,
+            r->confidence,
+            current,
+            r->deadline
+        );
+
+        if (r->neural)
         {
-            printf("EDGESHIFT_QUEUE_ERROR,timestamp_overflow\r\n");
-            return MTB_ML_RESULT_INFERENCE_ERROR;
-        }
+            /*
+             * Execute real ML inference on the NPU.
+             * Each request uses an existing validation sample.
+             */
+            const MTB_ML_DATA_T *sample =
+                input_base +
+                id * (uint32_t)file_input_size;
 
-        request->start = (uint32_t)elapsed;
-
-        /* Select one of the existing model validation inputs. */
-        const MTB_ML_DATA_T *sample =
-            input_base + id * (uint32_t)file_input_size;
-
-        for (int input_idx = 0;
-             input_idx < model_obj->input_count;
-             input_idx++)
-        {
-            MTB_ML_DATA_T *tensor_data =
-                (MTB_ML_DATA_T *)(
-                    (const uint8_t *)sample +
-                    model_obj->inputs[input_idx].concat_offset_bytes);
-
-            result = mtb_ml_model_inputs(
-                model_obj,
-                tensor_data,
-                input_idx);
-
-            if (result != MTB_ML_RESULT_SUCCESS)
+            for (int j = 0;
+                 j < model_obj->input_count;
+                 ++j)
             {
-                printf("EDGESHIFT_QUEUE_ERROR,input_failed\r\n");
-                return result;
+                MTB_ML_DATA_T *tensor_data =
+                    (MTB_ML_DATA_T *)(
+                        (const uint8_t *)sample +
+                        model_obj->inputs[j].concat_offset_bytes
+                    );
+
+                cy_rslt_t load = mtb_ml_model_inputs(
+                    model_obj,
+                    tensor_data,
+                    j
+                );
+
+                if (load != MTB_ML_RESULT_SUCCESS)
+                {
+                    return load;
+                }
             }
+
+            cy_rslt_t invoke =
+                mtb_ml_model_invoke(model_obj);
+
+            if (invoke != MTB_ML_RESULT_SUCCESS)
+            {
+                return invoke;
+            }
+
+            invoke = mtb_ml_model_load_output(
+                model_obj,
+                &result_buffer
+            );
+
+            if (invoke != MTB_ML_RESULT_SUCCESS)
+            {
+                return invoke;
+            }
+
+            neural_count++;
+            r->result = (uint32_t)invoke;
+        }
+        else
+        {
+            /*
+             * Synthetic fast path.
+             *
+             * This busy-wait models processing latency,
+             * but does not produce an ML prediction.
+             */
+            uint64_t fast_begin = 0u;
+            uint64_t fast_now = 0u;
+
+            if (elapsed_timer_get_tick(&fast_begin) != 0)
+            {
+                return MTB_ML_RESULT_INFERENCE_ERROR;
+            }
+
+            do
+            {
+                if ((elapsed_timer_get_tick(&fast_now) != 0) ||
+                    (fast_now < fast_begin))
+                {
+                    return MTB_ML_RESULT_INFERENCE_ERROR;
+                }
+
+            } while ((fast_now - fast_begin) <
+                     EDGESHIFT_FAST_TICKS);
+
+            /*
+             * This result means the simulated job completed,
+             * NOT that a classifier was correct.
+             */
+            r->result = 0u;
         }
 
-        /* Execute the real ML model. */
-        result = mtb_ml_model_invoke(model_obj);
-
-        if (result != MTB_ML_RESULT_SUCCESS)
+        if ((elapsed_timer_get_tick(&finish) != 0) ||
+            (finish < epoch) ||
+            (finish - epoch > UINT32_MAX))
         {
-            printf("EDGESHIFT_QUEUE_ERROR,inference_failed\r\n");
-            return result;
-        }
-
-        result = mtb_ml_model_load_output(
-            model_obj,
-            &result_buffer);
-
-        if (result != MTB_ML_RESULT_SUCCESS)
-        {
-            printf("EDGESHIFT_QUEUE_ERROR,output_failed\r\n");
-            return result;
-        }
-
-        if (elapsed_timer_get_tick(&finish_tick) != 0 ||
-            finish_tick < epoch ||
-            finish_tick - epoch > UINT32_MAX)
-        {
-            printf("EDGESHIFT_QUEUE_ERROR,finish_timer\r\n");
             return MTB_ML_RESULT_INFERENCE_ERROR;
         }
 
-        request->finish = (uint32_t)(finish_tick - epoch);
-        request->result = (uint32_t)result;
-        request->met =
-            (request->finish <= request->deadline) ? 1u : 0u;
+        r->finish = (uint32_t)(finish - epoch);
 
-        met_count += request->met;
+        r->met =
+            (r->finish <= r->deadline) ? 1u : 0u;
+
+        met += r->met;
         completed++;
     }
 
-    /* Defer UART logging until all requests have finished. */
-    printf("\r\nEDGESHIFT_QUEUE_BEGIN\r\n");
-    printf("EDGESHIFT_QUEUE_MODE,FIFO,REAL_INFERENCE\r\n");
+    /*
+     * Print after the trial so UART transmission
+     * does not affect measured scheduling time.
+     */
+    printf(
+        "\r\nEDGESHIFT_POLICY_BEGIN,name=%s\r\n",
+        edgeshift_policy_name(policy)
+    );
 
-    for (uint32_t i = 0u; i < EDGESHIFT_REQUEST_COUNT; i++)
+    for (uint32_t i = 0u;
+         i < EDGESHIFT_REQUEST_COUNT;
+         ++i)
     {
-        const edgeshift_request_t *r = &requests[i];
+        const edgeshift_request_t *r = &req[i];
 
         printf(
-            "QUEUE,id=%u,arrival=%u,deadline=%u,"
-            "start=%u,finish=%u,wait=%u,met=%u,result=%u\r\n",
-            (unsigned int)r->id,
+            "POLICY_REQ,policy=%s,id=%u,"
+            "arrival=%u,deadline=%u,"
+            "conf=%u,path=%c,"
+            "start=%u,finish=%u,wait=%u,"
+            "met=%u,result=%u\r\n",
+            edgeshift_policy_name(policy),
+            (unsigned int)i,
             (unsigned int)r->arrival,
             (unsigned int)r->deadline,
+            (unsigned int)r->confidence,
+            r->neural ? 'N' : 'F',
             (unsigned int)r->start,
             (unsigned int)r->finish,
             (unsigned int)(r->start - r->arrival),
             (unsigned int)r->met,
-            (unsigned int)r->result);
+            (unsigned int)r->result
+        );
     }
 
     printf(
-        "EDGESHIFT_QUEUE_END,completed=%u,met=%u,missed=%u\r\n",
+        "EDGESHIFT_POLICY_END,name=%s,"
+        "completed=%u,met=%u,missed=%u,"
+        "neural=%u,synthetic_fast=%u\r\n",
+        edgeshift_policy_name(policy),
         (unsigned int)completed,
-        (unsigned int)met_count,
-        (unsigned int)(completed - met_count));
+        (unsigned int)met,
+        (unsigned int)(completed - met),
+        (unsigned int)neural_count,
+        (unsigned int)(completed - neural_count)
+    );
+
+    return CY_RSLT_SUCCESS;
+}
+
+/******************************************************************************
+ * Run all four scheduling policies
+ ******************************************************************************/
+
+static cy_rslt_t edgeshift_run_four_policies(
+    const mtb_ml_x_file_header_t *header,
+    int file_input_size)
+{
+    if ((header == NULL) ||
+        (file_input_size <= 0) ||
+        (header->num_of_samples < EDGESHIFT_REQUEST_COUNT))
+    {
+        printf("EDGESHIFT_ERROR,invalid_inputs\r\n");
+        return MTB_ML_RESULT_BAD_ARG;
+    }
+
+    printf(
+        "EDGESHIFT_L24_BEGIN,requests=8,"
+        "fast_ticks=90000,"
+        "neural_est_ticks=290000,"
+        "deadline_offset=900000\r\n"
+    );
+
+    printf(
+        "EDGESHIFT_NOTE,fast_path_is_synthetic_no_prediction\r\n"
+    );
+
+    for (int policy = 0;
+         policy < (int)EDGESHIFT_POLICY_COUNT;
+         ++policy)
+    {
+        cy_rslt_t result = edgeshift_run_policy(
+            (edgeshift_policy_t)policy,
+            header,
+            file_input_size
+        );
+
+        if (result != CY_RSLT_SUCCESS)
+        {
+            printf(
+                "EDGESHIFT_ERROR,policy=%s,result=%u\r\n",
+                edgeshift_policy_name(
+                    (edgeshift_policy_t)policy
+                ),
+                (unsigned int)result
+            );
+
+            return result;
+        }
+    }
+
+    printf("EDGESHIFT_L24_END\r\n");
 
     return CY_RSLT_SUCCESS;
 }
 
 #endif /* !RNN_STREAMING */
+
+/******************************************************************************
+ * Local model validation and hardware policy experiment
+ ******************************************************************************/
 
 cy_rslt_t ml_validation_local_task(void)
 {
@@ -361,6 +637,7 @@ cy_rslt_t ml_validation_local_task(void)
 
     uint32_t num_loop;
     cy_rslt_t result;
+
     int file_input_size;
 
     int model_input_size =
@@ -375,6 +652,7 @@ cy_rslt_t ml_validation_local_task(void)
 
     float *output_float_buffer = NULL;
     float *ref_float_buffer = NULL;
+
     int max_output_elements = 0;
 
     uint32_t *correct_result = NULL;
@@ -388,10 +666,12 @@ cy_rslt_t ml_validation_local_task(void)
     input_reference =
         (MTB_ML_DATA_T *)(
             ((uint32_t)x_file_header) +
-            sizeof(*x_file_header));
+            sizeof(*x_file_header)
+        );
 
     output_reference =
-        (MTB_ML_DATA_T *)MTB_ML_MODEL_Y_DATA_BIN(MODEL_NAME);
+        (MTB_ML_DATA_T *)
+        MTB_ML_MODEL_Y_DATA_BIN(MODEL_NAME);
 
     num_loop = x_file_header->num_of_samples;
     file_input_size = x_file_header->input_size;
@@ -405,28 +685,34 @@ cy_rslt_t ml_validation_local_task(void)
     {
         printf(
             "This is not a RNN model (%d). "
-            "Set NN_RNN_MODEL to NO in Makefile.\r\n",
-            model_obj->recurrent_ts_size);
+            "Set the NN_RNN_MODEL variable to NO "
+            "in the Makefile, aborting...\r\n",
+            model_obj->recurrent_ts_size
+        );
 
         return MTB_ML_RESULT_MISMATCH_DATA_TYPE;
     }
 
-    if ((file_input_size / model_obj->recurrent_ts_size)
-        != model_input_size)
+    if ((file_input_size /
+         model_obj->recurrent_ts_size) != model_input_size)
     {
         printf(
             "Data size error, file input size=%d, "
-            "model input size=%d recurrent time series size=%d\r\n",
+            "model input size=%d, "
+            "recurrent time series size=%d\r\n",
             file_input_size,
             model_input_size,
-            model_obj->recurrent_ts_size);
+            model_obj->recurrent_ts_size
+        );
 
         return MTB_ML_RESULT_MISMATCH_DATA_TYPE;
     }
 
     MTB_ML_DATA_T *input_slice =
         (MTB_ML_DATA_T *)malloc(
-            model_input_size * model_obj->input_type_size);
+            model_input_size *
+            model_obj->input_type_size
+        );
 
     if (input_slice == NULL)
     {
@@ -442,7 +728,8 @@ cy_rslt_t ml_validation_local_task(void)
             "Input buffer size error, file input size=%d, "
             "model input size=%d, aborting...\r\n",
             file_input_size,
-            model_input_size);
+            model_input_size
+        );
 
         return MTB_ML_RESULT_MISMATCH_DATA_TYPE;
     }
@@ -460,19 +747,32 @@ cy_rslt_t ml_validation_local_task(void)
     }
 
     output_float_buffer =
-        (float *)malloc(max_output_elements * sizeof(float));
+        (float *)malloc(
+            max_output_elements * sizeof(float)
+        );
 
     ref_float_buffer =
-        (float *)malloc(max_output_elements * sizeof(float));
+        (float *)malloc(
+            max_output_elements * sizeof(float)
+        );
 
     correct_result =
-        (uint32_t *)calloc(output_count, sizeof(uint32_t));
+        (uint32_t *)calloc(
+            output_count,
+            sizeof(uint32_t)
+        );
 
     mae_sum =
-        (float *)calloc(output_count, sizeof(float));
+        (float *)calloc(
+            output_count,
+            sizeof(float)
+        );
 
     mae_max =
-        (float *)calloc(output_count, sizeof(float));
+        (float *)calloc(
+            output_count,
+            sizeof(float)
+        );
 
     if ((output_float_buffer == NULL) ||
         (ref_float_buffer == NULL) ||
@@ -480,7 +780,9 @@ cy_rslt_t ml_validation_local_task(void)
         (mae_sum == NULL) ||
         (mae_max == NULL))
     {
-        printf("Failed to allocate validation buffers\r\n");
+        printf(
+            "Failed to allocate memory for validation buffers\r\n"
+        );
 
         free(output_float_buffer);
         free(ref_float_buffer);
@@ -495,15 +797,22 @@ cy_rslt_t ml_validation_local_task(void)
         return MTB_ML_RESULT_ALLOC_ERR;
     }
 
+    /*
+     * Original 100-sample validation loop.
+     */
     for (uint32_t j = 0; j < num_loop; j++)
     {
 #if defined(RNN_STREAMING)
 
-        result = mtb_ml_model_rnn_reset_all_parameters(model_obj);
+        result =
+            mtb_ml_model_rnn_reset_all_parameters(model_obj);
 
         if (MTB_ML_RESULT_SUCCESS != result)
         {
-            printf("ERROR: failed to reset model parameters\r\n");
+            printf(
+                "ERROR: failed to reset model parameters\r\n"
+            );
+
             goto cleanup;
         }
 
@@ -511,7 +820,9 @@ cy_rslt_t ml_validation_local_task(void)
              i < model_obj->recurrent_ts_size;
              i++)
         {
-            for (int z = 0; z < model_input_size; z++)
+            for (int z = 0;
+                 z < model_input_size;
+                 z++)
             {
                 input_slice[z] =
                     input_reference[i * model_input_size + z];
@@ -525,12 +836,14 @@ cy_rslt_t ml_validation_local_task(void)
                     (MTB_ML_DATA_T *)(
                         (uint8_t *)input_slice +
                         model_obj->inputs[input_idx]
-                            .concat_offset_bytes);
+                            .concat_offset_bytes
+                    );
 
                 result = mtb_ml_model_inputs(
                     model_obj,
                     input_tensor_data,
-                    input_idx);
+                    input_idx
+                );
 
                 if (MTB_ML_RESULT_SUCCESS != result)
                 {
@@ -556,12 +869,14 @@ cy_rslt_t ml_validation_local_task(void)
                 (MTB_ML_DATA_T *)(
                     (uint8_t *)input_reference +
                     model_obj->inputs[input_idx]
-                        .concat_offset_bytes);
+                        .concat_offset_bytes
+                );
 
             result = mtb_ml_model_inputs(
                 model_obj,
                 input_tensor_data,
-                input_idx);
+                input_idx
+            );
 
             if (MTB_ML_RESULT_SUCCESS != result)
             {
@@ -580,7 +895,8 @@ cy_rslt_t ml_validation_local_task(void)
 
         result = mtb_ml_model_load_output(
             model_obj,
-            &result_buffer);
+            &result_buffer
+        );
 
         if (MTB_ML_RESULT_SUCCESS != result)
         {
@@ -592,11 +908,13 @@ cy_rslt_t ml_validation_local_task(void)
             int elements =
                 (int)model_obj->outputs[i].elements;
 
-            result = mtb_ml_utils_model_dequantize_tensor(
-                model_obj,
-                i,
-                output_float_buffer,
-                (size_t)elements);
+            result =
+                mtb_ml_utils_model_dequantize_tensor(
+                    model_obj,
+                    i,
+                    output_float_buffer,
+                    (size_t)elements
+                );
 
             if (MTB_ML_RESULT_SUCCESS != result)
             {
@@ -614,17 +932,20 @@ cy_rslt_t ml_validation_local_task(void)
                 elements,
                 model_obj->outputs[i].scale,
                 model_obj->outputs[i].zero_point,
-                model_obj->output_type_size);
+                model_obj->output_type_size
+            );
 
             int res_max_idx =
                 mtb_ml_utils_find_max_flt(
                     output_float_buffer,
-                    elements);
+                    elements
+                );
 
             int ref_max_idx =
                 mtb_ml_utils_find_max_flt(
                     ref_float_buffer,
-                    elements);
+                    elements
+                );
 
             if (res_max_idx == ref_max_idx)
             {
@@ -634,12 +955,15 @@ cy_rslt_t ml_validation_local_task(void)
             float mae_current = calculate_mae(
                 output_float_buffer,
                 ref_float_buffer,
-                elements);
+                elements
+            );
 
             if (CALCULATE_MAE_ERROR == mae_current)
             {
                 printf(
-                    "Invalid arguments passed to calculate_mae\r\n");
+                    "Invalid arguments passed to calculate_mae\r\n"
+                );
+
                 result = MTB_ML_RESULT_BAD_ARG;
                 goto cleanup;
             }
@@ -656,9 +980,14 @@ cy_rslt_t ml_validation_local_task(void)
         output_reference += model_output_size;
     }
 
+    /*
+     * Print the original model profiling results.
+     */
     mtb_ml_model_profile_log(model_obj);
 
-    printf("***************************************************\r\n");
+    printf(
+        "***************************************************\r\n"
+    );
 
     for (int i = 0; i < output_count; i++)
     {
@@ -678,10 +1007,18 @@ cy_rslt_t ml_validation_local_task(void)
             i,
             (success_rate >= SUCCESS_RATE) ? "PASS" : "FAIL",
             success_rate,
-            (int)num_loop);
+            (int)num_loop
+        );
 
-        printf("  Average Mean Absolute Error: %.8f\r\n", mae_avg);
-        printf("  Maximum Mean Absolute Error: %.8f\r\n", mae_max[i]);
+        printf(
+            "  Average Mean Absolute Error: %.8f\r\n",
+            mae_avg
+        );
+
+        printf(
+            "  Maximum Mean Absolute Error: %.8f\r\n",
+            mae_max[i]
+        );
 
         if (i < output_count - 1)
         {
@@ -689,20 +1026,26 @@ cy_rslt_t ml_validation_local_task(void)
         }
     }
 
-    printf("***************************************************\r\n");
+    printf(
+        "***************************************************\r\n"
+    );
 
+    /*
+     * Run the EdgeShift L2.4 experiment after validation.
+     */
 #if !defined(RNN_STREAMING)
 
-    result = edgeshift_run_queue_demo(
+    result = edgeshift_run_four_policies(
         x_file_header,
-        file_input_size);
+        file_input_size
+    );
 
     if (result != CY_RSLT_SUCCESS)
     {
         goto cleanup;
     }
 
-#endif
+#endif /* !RNN_STREAMING */
 
     result = CY_RSLT_SUCCESS;
 
@@ -723,7 +1066,10 @@ cleanup:
 
 #endif /* USE_STREAM_DATA */
 
-/* Preserve the original data-streaming mode. */
+/******************************************************************************
+ * Streaming validation mode
+ ******************************************************************************/
+
 #ifdef USE_STREAM_DATA
 
 cy_rslt_t ml_validation_stream_task(
@@ -737,14 +1083,17 @@ cy_rslt_t ml_validation_stream_task(
     {
         printf(
             "MTB ML streaming init failure: %lu\r\n",
-            (unsigned long)result);
+            (unsigned long)result
+        );
 
         return result;
     }
 
     MTB_ML_DATA_T *rx_buf =
         (MTB_ML_DATA_T *)malloc(
-            iface->input_size * model_obj->input_type_size);
+            iface->input_size *
+            model_obj->input_type_size
+        );
 
     if (!rx_buf)
     {
@@ -780,21 +1129,29 @@ cy_rslt_t ml_validation_stream_task(
 
     num_of_inferences *= model_obj->recurrent_ts_size;
 
-#endif
+#endif /* RNN_STREAMING */
 
     for (int i = 0; i < num_of_inferences; i++)
     {
 #if defined(RNN_STREAMING)
+
         if ((i % model_obj->recurrent_ts_size) == 0)
-#endif
+
+#endif /* RNN_STREAMING */
+
         {
-            result = mtb_ml_model_rnn_reset_all_parameters(
-                model_obj);
+            result =
+                mtb_ml_model_rnn_reset_all_parameters(
+                    model_obj
+                );
         }
 
         if (MTB_ML_RESULT_SUCCESS != result)
         {
-            printf("ERROR: failed to reset model parameters\r\n");
+            printf(
+                "ERROR: failed to reset model parameters\r\n"
+            );
+
             free(rx_buf);
             return MTB_ML_RESULT_INFERENCE_ERROR;
         }
@@ -802,12 +1159,15 @@ cy_rslt_t ml_validation_stream_task(
         result = mtb_ml_stream_input_data(
             iface,
             rx_buf,
-            rx_timeout_ms);
+            rx_timeout_ms
+        );
 
         if (MTB_ML_RESULT_SUCCESS != result)
         {
             printf(
-                "ERROR: Failed to receive input data from host.\r\n");
+                "ERROR: Failed to receive input data from host.\r\n"
+            );
+
             break;
         }
 
@@ -819,12 +1179,14 @@ cy_rslt_t ml_validation_stream_task(
                 (MTB_ML_DATA_T *)(
                     (uint8_t *)rx_buf +
                     model_obj->inputs[input_idx]
-                        .concat_offset_bytes);
+                        .concat_offset_bytes
+                );
 
             result = mtb_ml_model_inputs(
                 model_obj,
                 input_tensor_data,
-                input_idx);
+                input_idx
+            );
 
             if (MTB_ML_RESULT_SUCCESS != result)
             {
@@ -843,7 +1205,8 @@ cy_rslt_t ml_validation_stream_task(
 
         result = mtb_ml_model_load_output(
             model_obj,
-            &result_buffer);
+            &result_buffer
+        );
 
         if (MTB_ML_RESULT_SUCCESS != result)
         {
@@ -852,19 +1215,26 @@ cy_rslt_t ml_validation_stream_task(
         }
 
 #if defined(RNN_STREAMING)
-        if (((i + 1) % model_obj->recurrent_ts_size) == 0)
-#endif
+
+        if (((i + 1) %
+             model_obj->recurrent_ts_size) == 0)
+
+#endif /* RNN_STREAMING */
+
         {
             result = mtb_ml_stream_output_data(
                 iface,
                 result_buffer,
-                tx_timeout_ms);
+                tx_timeout_ms
+            );
         }
 
         if (MTB_ML_RESULT_SUCCESS != result)
         {
             printf(
-                "ERROR: Failed to send output data to host\r\n");
+                "ERROR: Failed to send output data to host\r\n"
+            );
+
             free(rx_buf);
             return MTB_ML_RESULT_COMM_ERROR;
         }
@@ -876,15 +1246,19 @@ cy_rslt_t ml_validation_stream_task(
 
     if (MTB_ML_RESULT_SUCCESS != result)
     {
-        printf("ERROR: Failed to generate profile log.\r\n");
+        printf(
+            "ERROR: Failed to generate profile log.\r\n"
+        );
+
         return MTB_ML_RESULT_BAD_MODEL;
     }
 
     return mtb_ml_inform_host_done(
         iface,
-        DEFAULT_TIMEOUT_MS);
+        DEFAULT_TIMEOUT_MS
+    );
 }
 
 #endif /* USE_STREAM_DATA */
 
-/* End of file */
+/* [] END OF FILE */
